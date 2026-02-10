@@ -1,168 +1,158 @@
 /*
- * Code ESP32 - DHT11 Sensor Monitoring
- * 
- * Ce code lit les données du capteur DHT11 et les envoie
- * au serveur Django via HTTP POST
- * 
- * Matériel requis:
+ * ESP32 - DHT11 Sensor Monitoring (PlatformIO)
+ *
+ * Reads DHT11 data and sends it to a Django server via HTTP POST.
+ *
+ * Hardware:
  * - ESP32
- * - DHT11 connecté à la broche D4 (GPIO 4)
- * - Connexion WiFi
- * 
- * Bibliothèques nécessaires (à installer via le gestionnaire de bibliothèques Arduino):
- * - DHT sensor library by Adafruit
- * - Adafruit Unified Sensor
+ * - DHT11 on GPIO 4
+ * - WiFi
+ *
+ * Libraries (PlatformIO lib_deps):
+ * - adafruit/DHT sensor library
+ * - adafruit/Adafruit Unified Sensor
  */
 
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <DHT.h>
 
-// Configuration WiFi - REMPLACEZ PAR VOS IDENTIFIANTS
+// WiFi configuration - replace with your credentials
 const char* ssid = "𝙋𝘼𝙐𝙇 𝙀𝙈𝙈";
 const char* password = "Emaurice.147#";
 
-// Configuration du serveur Django - REMPLACEZ PAR L'IP DE VOTRE SERVEUR
-const char* serverUrl = "http://127.0.0.1:8000/api/receive/";
+// Django server URL - replace with your server IP/hostname
+// Note: 127.0.0.1 refers to the ESP32 itself, not your PC.
+const char* serverUrl = "http://172.20.10.7:8000/api/receive/";
 
-// Configuration DHT11
-#define DHTPIN 4          // Broche D4 (GPIO4) de l'ESP32
-#define DHTTYPE DHT11     // Type de capteur DHT11
+// DHT11 configuration
+#define DHTPIN 4
+#define DHTTYPE DHT11
 
 DHT dht(DHTPIN, DHTTYPE);
 
-// Intervalle d'envoi des données (en millisecondes)
-const unsigned long sendInterval = 10000; // 10 secondes
+// Send interval (ms)
+const unsigned long sendInterval = 10000;
 unsigned long lastSendTime = 0;
 
+void connectToWiFi();
+void readAndSendData();
+
 void setup() {
-  // Initialisation de la communication série
   Serial.begin(115200);
   delay(1000);
-  
+
   Serial.println("\n=================================");
   Serial.println("ESP32 - DHT11 Sensor Monitoring");
   Serial.println("=================================\n");
-  
-  // Initialisation du capteur DHT11
+
   dht.begin();
-  Serial.println("✓ Capteur DHT11 initialisé");
-  
-  // Connexion au WiFi
+  Serial.println("DHT11 initialized");
+
   connectToWiFi();
 }
 
 void loop() {
-  // Vérifier si le WiFi est connecté
   if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("⚠ WiFi déconnecté, reconnexion...");
+    Serial.println("WiFi disconnected, reconnecting...");
     connectToWiFi();
   }
-  
-  // Envoyer les données toutes les X secondes
+
   if (millis() - lastSendTime >= sendInterval) {
     readAndSendData();
     lastSendTime = millis();
   }
-  
+
   delay(100);
 }
 
 void connectToWiFi() {
-  Serial.print("Connexion au WiFi");
+  Serial.print("Connecting to WiFi");
   WiFi.begin(ssid, password);
-  
+
   int attempts = 0;
   while (WiFi.status() != WL_CONNECTED && attempts < 20) {
     delay(500);
     Serial.print(".");
     attempts++;
   }
-  
+
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("\n✓ WiFi connecté!");
-    Serial.print("Adresse IP: ");
+    Serial.println("\nWiFi connected");
+    Serial.print("IP address: ");
     Serial.println(WiFi.localIP());
-    Serial.print("Puissance du signal: ");
+    Serial.print("Signal strength: ");
     Serial.print(WiFi.RSSI());
     Serial.println(" dBm\n");
   } else {
-    Serial.println("\n✗ Échec de connexion WiFi");
-    Serial.println("Vérifiez vos identifiants WiFi\n");
+    Serial.println("\nWiFi connection failed");
+    Serial.println("Check your WiFi credentials\n");
   }
 }
 
 void readAndSendData() {
-  Serial.println("─────────────────────────────────");
-  
-  // Lecture de la température et de l'humidité
+  Serial.println("---------------------------------");
+
   float humidity = dht.readHumidity();
   float temperature = dht.readTemperature();
-  
-  // Vérifier si la lecture a échoué
+
   if (isnan(humidity) || isnan(temperature)) {
-    Serial.println("✗ Erreur de lecture du capteur DHT11!");
-    Serial.println("  Vérifiez les connexions:");
-    Serial.println("  - VCC → 3.3V");
-    Serial.println("  - GND → GND");
-    Serial.println("  - DATA → GPIO4 (D4)");
+    Serial.println("DHT11 read error");
+    Serial.println("Check wiring:");
+    Serial.println("- VCC -> 3.3V");
+    Serial.println("- GND -> GND");
+    Serial.println("- DATA -> GPIO4");
     return;
   }
-  
-  // Afficher les données localement
-  Serial.println("📊 Données du capteur:");
-  Serial.print("  Température: ");
+
+  Serial.println("Sensor data:");
+  Serial.print("  Temperature: ");
   Serial.print(temperature);
-  Serial.println(" °C");
-  Serial.print("  Humidité: ");
+  Serial.println(" C");
+  Serial.print("  Humidity: ");
   Serial.print(humidity);
   Serial.println(" %");
-  
-  // Envoyer les données au serveur Django
+
   if (WiFi.status() == WL_CONNECTED) {
     HTTPClient http;
-    
     http.begin(serverUrl);
     http.addHeader("Content-Type", "application/json");
-    
-    // Créer le JSON à envoyer
-    String jsonData = "{\"temperature\":" + String(temperature, 2) + 
+
+    String jsonData = "{\"temperature\":" + String(temperature, 2) +
                       ",\"humidity\":" + String(humidity, 2) + "}";
-    
-    Serial.println("\n📤 Envoi des données au serveur...");
+
+    Serial.println("\nSending data to server...");
     Serial.print("  URL: ");
     Serial.println(serverUrl);
     Serial.print("  JSON: ");
     Serial.println(jsonData);
-    
-    // Envoyer la requête POST
+
     int httpResponseCode = http.POST(jsonData);
-    
-    // Afficher le résultat
+
     if (httpResponseCode > 0) {
-      Serial.print("✓ Réponse du serveur: HTTP ");
+      Serial.print("Server response: HTTP ");
       Serial.println(httpResponseCode);
-      
+
       if (httpResponseCode == 201) {
-        Serial.println("  ✓ Données enregistrées avec succès!");
+        Serial.println("Data stored successfully");
       }
-      
+
       String response = http.getString();
-      Serial.print("  Réponse: ");
+      Serial.print("  Response: ");
       Serial.println(response);
     } else {
-      Serial.print("✗ Erreur HTTP: ");
+      Serial.print("HTTP error: ");
       Serial.println(httpResponseCode);
-      Serial.println("  Vérifiez:");
-      Serial.println("  - L'adresse IP du serveur");
-      Serial.println("  - Le serveur Django est démarré");
-      Serial.println("  - Le pare-feu autorise la connexion");
+      Serial.println("Check:");
+      Serial.println("- Server IP/URL");
+      Serial.println("- Django server is running");
+      Serial.println("- Firewall allows the connection");
     }
-    
+
     http.end();
   } else {
-    Serial.println("✗ WiFi non connecté");
+    Serial.println("WiFi not connected");
   }
-  
-  Serial.println("─────────────────────────────────\n");
+
+  Serial.println("---------------------------------\n");
 }

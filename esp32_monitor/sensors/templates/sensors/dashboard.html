@@ -3,261 +3,104 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Monitoring ESP32 - DHT11</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <title>Station Météorologique</title>
     <style>
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
-        
+
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background-color: #b01a00;
+            color: #ffffff;
             min-height: 100vh;
-            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
         }
-        
-        .container {
-            max-width: 1400px;
-            margin: 0 auto;
-        }
-        
-        header {
-            text-align: center;
-            color: white;
-            margin-bottom: 30px;
-        }
-        
+
         h1 {
-            font-size: 2.5em;
-            margin-bottom: 10px;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
-        }
-        
-        .subtitle {
-            font-size: 1.2em;
-            opacity: 0.9;
-        }
-        
-        .stats-container {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-        
-        .stat-card {
-            background: white;
-            border-radius: 15px;
-            padding: 25px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-            transition: transform 0.3s ease;
-        }
-        
-        .stat-card:hover {
-            transform: translateY(-5px);
-        }
-        
-        .stat-icon {
-            font-size: 3em;
-            margin-bottom: 10px;
-        }
-        
-        .stat-label {
-            color: #666;
-            font-size: 0.9em;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-        
-        .stat-value {
-            font-size: 2.5em;
+            text-align: center;
+            margin-top: 50px;
+            {% comment %} font-size: 28px; {% endcomment %}
             font-weight: bold;
-            margin: 10px 0;
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
         }
-        
-        .temp-value {
-            color: #ff6b6b;
+
+        .container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 50px;
+            flex: 1;
         }
-        
-        .humidity-value {
-            color: #4ecdc4;
-        }
-        
-        .stat-time {
-            color: #999;
-            font-size: 0.85em;
-        }
-        
-        .charts-container {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-        
-        .chart-card {
-            background: white;
-            border-radius: 15px;
-            padding: 25px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-        }
-        
-        .chart-title {
-            font-size: 1.3em;
-            margin-bottom: 20px;
-            color: #333;
+
+        .card {
+            background-color: #f2f2f2;
+            color: #d3753b;
+            padding: 30px 40px;
+            {% comment %} min-width: 180px; {% endcomment %}
             text-align: center;
+            border-radius: 0 60px 0 60px;
+            min-width: 15em;
+            width: 40vw;
+            max-width: 500px;
         }
-        
-        canvas {
-            max-height: 300px;
+
+        .label {
+            {% comment %} font-size: 5vm; {% endcomment %}
+            {% comment %} font-size: calc(12px + 3vw); {% endcomment %}
+            {% comment %} font-size: max(100px, min(10vw, 150px)); {% endcomment %}
+            font-size: 3vmax;
+            {% comment %} font-weight: bold; {% endcomment %}
         }
-        
-        .status {
-            background: white;
-            border-radius: 15px;
+
+        .value {
+            font-size: 32px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        footer {
+            text-align: center;
             padding: 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-            text-align: center;
+            font-size: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.4);
+            margin: 0 15% 20px;
         }
-        
-        .status-indicator {
-            display: inline-block;
-            width: 15px;
-            height: 15px;
-            border-radius: 50%;
-            margin-right: 8px;
-            animation: pulse 2s infinite;
-        }
-        
-        .status-online {
-            background: #4CAF50;
-        }
-        
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
-        }
-        
-        .loading {
-            text-align: center;
-            color: white;
-            font-size: 1.2em;
-            padding: 50px;
+
+        @media (max-width: 600px) {
+            .container {
+                flex-direction: column;
+                gap: 30px;
+                padding: 20px 0;
+            }
         }
     </style>
 </head>
 <body>
+    <h1>Station Météorologique</h1>
+
     <div class="container">
-        <header>
-            <h1>🌡️ Monitoring ESP32 - DHT11</h1>
-            <p class="subtitle">Surveillance en temps réel de la température et de l'humidité</p>
-        </header>
-        
-        <div class="stats-container">
-            <div class="stat-card">
-                <div class="stat-icon">🌡️</div>
-                <div class="stat-label">Température</div>
-                <div class="stat-value temp-value" id="current-temp">--</div>
-                <div class="stat-time" id="temp-time">En attente de données...</div>
-            </div>
-            
-            <div class="stat-card">
-                <div class="stat-icon">💧</div>
-                <div class="stat-label">Humidité</div>
-                <div class="stat-value humidity-value" id="current-humidity">--</div>
-                <div class="stat-time" id="humidity-time">En attente de données...</div>
-            </div>
+        <div class="card">
+            <div class="label">Température</div>
+            <div class="value" id="current-temp">--°C</div>
         </div>
-        
-        <div class="charts-container">
-            <div class="chart-card">
-                <h3 class="chart-title">📈 Température (°C)</h3>
-                <canvas id="tempChart"></canvas>
-            </div>
-            
-            <div class="chart-card">
-                <h3 class="chart-title">📈 Humidité (%)</h3>
-                <canvas id="humidityChart"></canvas>
-            </div>
-        </div>
-        
-        <div class="status">
-            <span class="status-indicator status-online"></span>
-            <span>Connexion active - Mise à jour toutes les 5 secondes</span>
+
+        <div class="card">
+            <div class="label">Humidité</div>
+            <div class="value" id="current-humidity">--%</div>
         </div>
     </div>
 
+    <footer>
+        copyright votre nom 2026
+    </footer>
+
     <script>
-        // Configuration des graphiques
-        const chartConfig = {
-            type: 'line',
-            options: {
-                responsive: true,
-                maintainAspectRatio: true,
-                plugins: {
-                    legend: {
-                        display: false
-                    }
-                },
-                scales: {
-                    x: {
-                        display: true,
-                        title: {
-                            display: true,
-                            text: 'Heure'
-                        }
-                    },
-                    y: {
-                        display: true,
-                        title: {
-                            display: true,
-                            text: 'Valeur'
-                        }
-                    }
-                },
-                animation: {
-                    duration: 750
-                }
-            }
-        };
-
-        // Créer les graphiques
-        const tempCtx = document.getElementById('tempChart').getContext('2d');
-        const tempChart = new Chart(tempCtx, {
-            ...chartConfig,
-            data: {
-                labels: [],
-                datasets: [{
-                    label: 'Température (°C)',
-                    data: [],
-                    borderColor: '#ff6b6b',
-                    backgroundColor: 'rgba(255, 107, 107, 0.1)',
-                    tension: 0.4,
-                    fill: true
-                }]
-            }
-        });
-
-        const humidityCtx = document.getElementById('humidityChart').getContext('2d');
-        const humidityChart = new Chart(humidityCtx, {
-            ...chartConfig,
-            data: {
-                labels: [],
-                datasets: [{
-                    label: 'Humidité (%)',
-                    data: [],
-                    borderColor: '#4ecdc4',
-                    backgroundColor: 'rgba(78, 205, 196, 0.1)',
-                    tension: 0.4,
-                    fill: true
-                }]
-            }
-        });
-
         // Fonction pour formater la date
         function formatTime(timestamp) {
             const date = new Date(timestamp);
@@ -275,31 +118,9 @@
                 const data = await response.json();
                 
                 if (data.length > 0) {
-                    // Limiter à 20 points pour la lisibilité
-                    const limitedData = data.slice(0, 20).reverse();
-                    
-                    // Extraire les données
-                    const labels = limitedData.map(d => formatTime(d.timestamp));
-                    const temperatures = limitedData.map(d => d.temperature);
-                    const humidities = limitedData.map(d => d.humidity);
-                    
-                    // Mettre à jour les graphiques
-                    tempChart.data.labels = labels;
-                    tempChart.data.datasets[0].data = temperatures;
-                    tempChart.update();
-                    
-                    humidityChart.data.labels = labels;
-                    humidityChart.data.datasets[0].data = humidities;
-                    humidityChart.update();
-                    
-                    // Mettre à jour les valeurs actuelles
                     const latest = data[0];
-                    document.getElementById('current-temp').textContent = latest.temperature.toFixed(1) + '°C';
-                    document.getElementById('current-humidity').textContent = latest.humidity.toFixed(1) + '%';
-                    
-                    const timeAgo = new Date(latest.timestamp).toLocaleString('fr-FR');
-                    document.getElementById('temp-time').textContent = timeAgo;
-                    document.getElementById('humidity-time').textContent = timeAgo;
+                    document.getElementById('current-temp').textContent = `${latest.temperature.toFixed(1)}°C`;
+                    document.getElementById('current-humidity').textContent = `${latest.humidity.toFixed(1)}%`;
                 }
             } catch (error) {
                 console.error('Erreur lors de la récupération des données:', error);
